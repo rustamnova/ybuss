@@ -35,7 +35,7 @@ class BotTests(unittest.TestCase):
             return send, save
 
     def state(self):
-        return {'owner': 42, 'offset': 0, 'stops': [{'url': bot.DEFAULT, 'name': 'Тестовая'}]}
+        return {'owner': 42, 'offset': 0, 'stops': [{'url': URL, 'name': 'Тестовая'}]}
 
     def message(self, text, user=42):
         return {'update_id': 1, 'message': {'from': {'id': user}, 'chat': {'id': user, 'type': 'private'}, 'text': text}}
@@ -45,7 +45,7 @@ class BotTests(unittest.TestCase):
 
     def test_arrival_error_is_shown_without_old_values(self):
         with patch.object(bot.SOURCE, 'get', side_effect=Limited('Временное ограничение')):
-            send, save = self.run_update(self.state(), self.callback('arrival:stop__9675162'))
+            send, save = self.run_update(self.state(), self.callback('arrival:stop__100001'))
         self.assertIn('Временное ограничение', send.call_args.args[1])
         self.assertNotIn('через', send.call_args.args[1])
 
@@ -56,7 +56,7 @@ class BotTests(unittest.TestCase):
 
     def test_stop_menu_lists_named_buttons_without_fetching(self):
         state = self.state()
-        state['stops'].append({'url': bot.DEFAULT.replace('9675162', '123'), 'name': 'Другая'})
+        state['stops'].append({'url': URL.replace('100001', '123'), 'name': 'Другая'})
         with patch.object(bot.SOURCE, 'get') as get:
             send, _ = self.run_update(state, self.message('📍 Остановки'))
         get.assert_not_called()
@@ -70,7 +70,7 @@ class BotTests(unittest.TestCase):
     def test_selection_fetches_only_chosen_stop_and_offers_refresh(self):
         from types import SimpleNamespace
         state = self.state()
-        other = bot.DEFAULT.replace('9675162', '123')
+        other = URL.replace('100001', '123')
         state['stops'].append({'url': other, 'name': 'Другая'})
         with patch.object(bot.SOURCE, 'get', return_value=SimpleNamespace(name='Другая')) as get, \
                 patch.object(bot, 'format_stop', return_value='Прогноз выбранной остановки'):
@@ -90,7 +90,7 @@ class BotTests(unittest.TestCase):
 
     def test_other_user_cannot_request_owner_stop_by_callback(self):
         with patch.object(bot.SOURCE, 'get') as get:
-            send, _ = self.run_update(self.state(), self.callback('arrival:stop__9675162', user=99))
+            send, _ = self.run_update(self.state(), self.callback('arrival:stop__100001', user=99))
         get.assert_not_called()
         send.assert_not_called()
 
@@ -104,12 +104,12 @@ class BotTests(unittest.TestCase):
         send, _ = self.run_update(self.state(), self.callback('stop_remove'))
         button = send.call_args.args[2]['inline_keyboard'][0][0]
         self.assertEqual(button['text'], 'Удалить: Тестовая')
-        self.assertEqual(button['callback_data'], 'delete:stop__9675162')
+        self.assertEqual(button['callback_data'], 'delete:stop__100001')
 
     def test_delete_callback_removes_selected_stop_only(self):
         state = self.state()
-        state['stops'].append({'url': bot.DEFAULT.replace('9675162', '123'), 'name': 'Другая'})
-        update = self.callback('delete:stop__9675162')
+        state['stops'].append({'url': URL.replace('100001', '123'), 'name': 'Другая'})
+        update = self.callback('delete:stop__100001')
         self.run_update(state, update)
         self.assertEqual([s['name'] for s in state['stops']], ['Другая'])
 
@@ -118,10 +118,10 @@ class BotTests(unittest.TestCase):
         self.assertIn('короткую или полную', send.call_args.args[1])
 
     def test_short_and_full_link_add_save_and_deduplicate(self):
-        full = 'https://yandex.ru/maps/213/moscow/stops/stop__9681509/?indoorLevel=1&lang=ru_RU&ll=37.662362%2C55.886998&tab=overview&z=19.52'
-        short = 'https://yandex.ru/maps/-/CXf7zG1y'
+        full = 'https://yandex.ru/maps/1/example_city/stops/stop__100002/?indoorLevel=1&lang=ru_RU&ll=0%2C0&tab=overview&z=19.52'
+        short = 'https://yandex.ru/maps/-/ExampleLink'
         canonical = canonical_url(full)
-        html = page().replace('stop__9675162', 'stop__9681509')
+        html = page().replace('stop__100001', 'stop__100002')
         for first, second in ((short, full), (full, short)):
             with self.subTest(first=first):
                 client = Client(fetcher=lambda url: (html, canonical), clock=lambda: NOW)
@@ -144,7 +144,7 @@ class BotTests(unittest.TestCase):
 
     def test_source_failure_does_not_save_stop(self):
         state = self.state()
-        other = URL.replace('9675162', '9681509')
+        other = URL.replace('100001', '100002')
         with patch.object(bot.SOURCE, 'get', side_effect=Limited('Временное ограничение')):
             send, _ = self.run_update(state, self.message(other))
         self.assertEqual(len(state['stops']), 1)
@@ -171,12 +171,12 @@ class BotTests(unittest.TestCase):
         owner = self.state()
         other = {'owner': 43, 'stops': []}
         root = {'version': 2, 'offset': 0, 'users': {'42': owner, '43': other}}
-        self.run_update(root, self.callback('delete:stop__9675162', user=43))
+        self.run_update(root, self.callback('delete:stop__100001', user=43))
         self.assertEqual(len(owner['stops']), 1)
         self.assertEqual(other['stops'], [])
 
     def test_untrusted_callback_chat_is_rejected(self):
-        update = self.callback('arrival:stop__9675162')
+        update = self.callback('arrival:stop__100001')
         update['callback_query']['message']['chat'] = {'id': -123, 'type': 'group'}
         with patch.object(bot.SOURCE, 'get') as get:
             send, _ = self.run_update(self.state(), update)

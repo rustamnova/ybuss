@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from yandex import Client, Limited, SafeRedirect, SourceError, canonical_url, format_stop, parse_page
 
-URL = 'https://yandex.ru/maps/213807/boltino/stops/stop__9675162/?tab=overview'
+URL = 'https://yandex.ru/maps/1/example_city/stops/stop__100001/?tab=overview'
 NOW = dt.datetime(2026, 10, 31, 20, 58, tzinfo=dt.timezone.utc).timestamp()
 
 
@@ -19,7 +19,7 @@ def page(now=NOW, events=None):
             {'Scheduled': {'value': str(now + 1200)}},
         ]
     state = {'config': {'masstransitStop': {
-        'id': 'stop__9675162', 'name': 'Тестовая остановка', 'currentTime': now * 1000,
+        'id': 'stop__100001', 'name': 'Тестовая остановка', 'currentTime': now * 1000,
         'tzOffset': 10800, 'transports': [{
             'name': '509', 'threads': [{
                 'EssentialStops': [{'name': 'Метро', 'info': {'lastStop': True}}],
@@ -79,7 +79,7 @@ class SourceTests(unittest.TestCase):
 
     def test_wrong_stop_rejected(self):
         with self.assertRaises(SourceError):
-            parse_page(page(), URL.replace('9675162', '123'), NOW)
+            parse_page(page(), URL.replace('100001', '123'), NOW)
 
     def test_service_threads_are_merged_by_route_and_direction(self):
         html = page()
@@ -120,7 +120,7 @@ class SourceTests(unittest.TestCase):
             raise Limited('limited')
 
         client = Client(fetcher=fetch, clock=lambda: NOW, monotonic=lambda: mono[0])
-        for url in (URL, URL.replace('9675162', '123')):
+        for url in (URL, URL.replace('100001', '123')):
             with self.assertRaises(Limited):
                 client.get(url)
         self.assertEqual(len(calls), 1)
@@ -161,15 +161,15 @@ class SourceTests(unittest.TestCase):
     def org_page(self):
         state = json.loads(page().split('>', 1)[1].split('</script>')[0])
         config = state['config']
-        config['query'] = {'masstransit': {'stopId': 'stop__9675162'}}
-        config['landing'] = {'stopId': 'stop__9675162'}
-        config['masstransitStop']['region'] = {'id': 213807, 'seoname': 'boltino'}
+        config['query'] = {'masstransit': {'stopId': 'stop__100001'}}
+        config['landing'] = {'stopId': 'stop__100001'}
+        config['masstransitStop']['region'] = {'id': 1, 'seoname': 'example_city'}
         return state
 
     def test_org_card_resolves_exact_stop_and_reuses_response(self):
         state = self.org_page()
         html = '<script type="application/json" class="state-view">' + json.dumps(state) + '</script>'
-        org = 'https://yandex.com/maps/org/voinskaya_chast/23592349300?si=example'
+        org = 'https://yandex.com/maps/org/example_stop/200001?si=example'
         calls = []
         def fetch(url):
             calls.append(url)

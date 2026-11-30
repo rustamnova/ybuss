@@ -15,7 +15,6 @@ STATE = Path(os.environ.get('STATE_DIRECTORY', '/var/lib/yandexbus'))
 TOKEN = None
 SOURCE = Client()
 CURRENT_STATE = None
-DEFAULT = 'https://yandex.ru/maps/213807/boltino/stops/stop__9675162/?tab=overview'
 KEYBOARD = {'keyboard': [[{'text': '📍 Остановки'}]], 'resize_keyboard': True}
 
 
@@ -69,7 +68,7 @@ def load():
         state = {'version': 2, 'offset': state.get('offset', 0),
                  'users': {str(owner): {'owner': owner, 'stops': state.get('stops', [])}} if owner else {}}
     for profile in state['users'].values():
-        profile['stops'] = [({'url': s, 'name': 'ЖК Мытищи Лайт' if '9675162' in s else 'Остановка'}
+        profile['stops'] = [({'url': s, 'name': 'Остановка'}
                              if isinstance(s, str) else s) for s in profile['stops']]
         for stop in profile['stops']:
             stop['url'] = stop['url'].replace('&lang=ru_RU', '')
@@ -204,7 +203,7 @@ def main():
                         send(chat_id, '⛔ Доступ закрыт. Бот пока доступен только разрешённым пользователям.', {'remove_keyboard': True})
                     else:
                         state = root['users'].setdefault(str(sender), {
-                            'owner': sender, 'stops': [{'url': DEFAULT, 'name': 'ЖК Мытищи Лайт'}]})
+                            'owner': sender, 'stops': []})
                         try:
                             if text.startswith('/start'):
                                 send(chat_id, 'Готов! Открой «📍 Остановки» и выбери нужную кнопкой. Твой список остановок доступен только тебе. 🟢 — прогноз, 🕒 — расписание.')
