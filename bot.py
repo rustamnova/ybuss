@@ -43,8 +43,14 @@ def send(chat, text, markup=None, html=False):
     if current:
         chunks.append(current)
     for chunk in chunks:
-        api('sendMessage', chat_id=chat, text=chunk, reply_markup=markup or KEYBOARD, disable_web_page_preview=True,
+        api('sendMessage', chat_id=chat, text=chunk, reply_markup=markup or main_keyboard(chat), disable_web_page_preview=True,
             **({'parse_mode': 'HTML'} if html else {}))
+
+
+def main_keyboard(chat):
+    profile = (CURRENT_STATE or {}).get('users', {}).get(str(chat), {})
+    rows = [[{'text': '🚌 ' + stop['name']}] for stop in profile.get('stops', [])[:2]]
+    return {'keyboard': rows + KEYBOARD['keyboard'], 'resize_keyboard': True}
 
 
 def allowed_users():
@@ -205,7 +211,11 @@ def main():
                         state = root['users'].setdefault(str(sender), {
                             'owner': sender, 'stops': []})
                         try:
-                            if text.startswith('/start'):
+                            selected = next((stop for stop in state['stops'][:2]
+                                             if text == '🚌 ' + stop['name']), None)
+                            if selected is not None:
+                                show_arrivals(state, selected['url'].split('/stops/')[-1].split('/')[0])
+                            elif text.startswith('/start'):
                                 send(chat_id, 'Готов! Открой «📍 Остановки» и выбери нужную кнопкой. Твой список остановок доступен только тебе. 🟢 — прогноз, 🕒 — расписание.')
                                 show_stops(state)
                             elif text in ('📍 Остановки', '/stops', '🚌 Прибытие', '/bus'):
